@@ -1,0 +1,51 @@
+---
+- name: Test error Handling
+  hosts: localhost
+  gather_facts: false
+  become: true
+  ignore_errors: false  
+  tasks:
+    - block:
+        - name: Install Apache (Ubuntu)
+          ansible.builtin.apt:
+            name: apache2
+            update_cache: true
+            state: present      
+    
+      rescue:   
+        - name: Install Apache (RHEL9)
+          ansible.builtin.dnf:
+            name: httpd
+            update_cache: true
+            state: present
+           
+        - name: Start Apache (RHEL9)
+          ansible.builtin.service:
+            name: httpd
+            enabled: true
+            state: started
+    
+      always:    
+        - name: Set web page
+          ansible.builtin.copy:
+            src: /web/index.html
+            dest: /var/www/html/index.html
+          ignore_errors: true
+          register: result
+
+        - name: Fallback page
+          when: result.failed      
+          ansible.builtin.copy:
+            content: Page not ready
+            dest: /var/www/html/index.html
+         
+
+        - name: Test Connection
+          become: true
+          ansible.builtin.uri:
+            url: http://localhost:80
+            return_content: false
+          register: web_content
+          retries: 5
+          delay: 10
+          until: web_content == 200        
