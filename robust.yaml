@@ -31,3 +31,21 @@
       ansible.builtin.copy:
         content: Page not ready
         dest: /var/www/html/index.html
+     
+    - name: Start Apache (RHEL9)
+      when: ansible_facts['os_family'] == 'RedHat'
+      ansible.builtin.service:
+        name: httpd
+        enabled: true
+        state: started
+
+    - name: Test Connection
+      become: false
+      ansible.builtin.uri:
+        url: http://localhost:80
+        return_content: false
+      register: web_content
+      retries: 5
+      delay: 10
+      until: web_content == 200
+       
